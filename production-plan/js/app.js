@@ -54,6 +54,26 @@ let currentEmpInfo = null;
 let isPendingApproval = false;
 let pendingUserDisplay = '';
 let pendingLine = null;
+let pendingKeepDayIdx = null;
+let isCheckingSession = false;
+let resolveSessionCheck = null;
+let sessionCheckPromise = Promise.resolve();
+
+function beginSessionCheck() {
+  isCheckingSession = true;
+  sessionCheckPromise = new Promise((resolve) => {
+    resolveSessionCheck = resolve;
+  });
+}
+
+function finishSessionCheck() {
+  isCheckingSession = false;
+  if (resolveSessionCheck) {
+    const resolve = resolveSessionCheck;
+    resolveSessionCheck = null;
+    resolve();
+  }
+}
 
 const loginScreen = document.getElementById('login-screen');
 const selectScreen = document.getElementById('select-screen');
@@ -105,6 +125,7 @@ async function startPlanDatabaseListener() {
   const planRef = ref(db, '/production-plan');
   unsubscribePlanDB = onValue(planRef, (snapshot) => {
     const val = snapshot.val() || {};
+    const prevWeekKey = selectedWeekKey;
     const isFirstLoad = dbData === null;
     dbData = {
       ...val,
@@ -116,7 +137,7 @@ async function startPlanDatabaseListener() {
     }
     renderWeekOptions(dbData.weeks);
 
-    if (planScreen.style.display === 'flex') {
+    if (planScreen.style.display === 'flex' && (isFirstLoad || prevWeekKey !== selectedWeekKey)) {
       planRenderer.loadLine(planRenderer.currentLine, planRenderer.currentDayIdx);
     }
   }, (error) => {
@@ -353,13 +374,21 @@ async function watchEmployeeSession(empId) {
     isPendingApproval = false;
     updatePlannerToolbarVisibility();
     stopPlanDatabaseListener();
+    finishSessionCheck();
     return;
   }
 
+  beginSessionCheck();
   await authReady;
+
+  let isInitialSnapshot = true;
 
   unsubscribeEmpWatch = onValue(ref(db, `employees/${empId}`), (snap) => {
     const emp = snap.val();
+    const wasAuthorized = isAuthorized;
+    const prevDept = currentEmpInfo?.dept || '';
+    const prevCompany = currentEmpInfo?.company || '';
+    const prevCanEdit = canEditPlan;
 
     if (!emp) {
       logoutEmployee(false);
@@ -368,6 +397,10 @@ async function watchEmployeeSession(empId) {
         backToSelect();
       } else if (loginScreen.style.display === 'flex') {
         showAuthTab('login');
+      }
+      if (isInitialSnapshot) {
+        isInitialSnapshot = false;
+        finishSessionCheck();
       }
       return;
     }
@@ -384,14 +417,22 @@ async function watchEmployeeSession(empId) {
         initAdminPushToggle(empId, emp.name);
       }
 
-      if (planScreen.style.display === 'flex') {
+      const permissionChanged =
+        !wasAuthorized ||
+        prevDept !== (emp.dept || '') ||
+        prevCompany !== (emp.company || '') ||
+        prevCanEdit !== canEditPlan;
+
+      if (planScreen.style.display === 'flex' && !isInitialSnapshot && permissionChanged) {
         planRenderer.loadLine(planRenderer.currentLine, planRenderer.currentDayIdx);
       }
 
       if (pendingLine !== null) {
         const target = pendingLine;
+        const keepDay = pendingKeepDayIdx;
         pendingLine = null;
-        openLine(target);
+        pendingKeepDayIdx = null;
+        openLine(target, keepDay);
       }
     } else {
       isAuthorized = false;
@@ -409,6 +450,11 @@ async function watchEmployeeSession(empId) {
         showPendingApprovalUI();
       }
     }
+
+    if (isInitialSnapshot) {
+      isInitialSnapshot = false;
+      finishSessionCheck();
+    }
   });
 }
 
@@ -419,6 +465,7 @@ function logoutEmployee(askConfirm = true) {
   }
   localStorage.removeItem(STORAGE_EMP_KEY);
   pendingLine = null;
+  pendingKeepDayIdx = null;
   isAuthorized = false;
   canEditPlan = false;
   currentEmpInfo = null;
@@ -430,6 +477,7 @@ function logoutEmployee(askConfirm = true) {
     unsubscribeEmpWatch = null;
   }
   stopPlanDatabaseListener();
+  finishSessionCheck();
   if (planScreen.style.display === 'flex') {
     backToSelect();
   } else if (loginScreen.style.display === 'flex') {
@@ -530,6 +578,7 @@ document.getElementById('btn-pending-refresh').addEventListener('click', () => w
 document.getElementById('btn-pending-logout').addEventListener('click', () => logoutEmployee(false));
 document.getElementById('btn-login-cancel').addEventListener('click', () => {
   pendingLine = null;
+  pendingKeepDayIdx = null;
   loginScreen.style.display = 'none';
   selectScreen.style.display = 'flex';
 });
@@ -538,7 +587,18 @@ document.getElementById('btn-logout-plan').addEventListener('click', () => {
   logoutEmployee(true);
 });
 
-function openLine(lineKey, keepDayIdx = null) {
+async function openLine(lineKey, keepDayIdx = null) {
+  if (isCheckingSession) {
+    pendingLine = lineKey;
+    pendingKeepDayIdx = keepDayIdx;
+    await sessionCheckPromise;
+    if (pendingLine === null && isAuthorized) {
+      return;
+    }
+    pendingLine = null;
+    pendingKeepDayIdx = null;
+  }
+
   if (!isAuthorized) {
     openAuthPrompt(lineKey);
     return;
@@ -820,7 +880,7 @@ function renderWeeklyOverviewTable() {
   }
 
   const isGuest = planRenderer.isGuestUser();
-  const guestCompany = planRenderer.getGuestCompanyKeyword(); // 손님 회사 키워드 가져오기
+  const guestCompany = planRenderer.getGuestCompanyKeyword();
 
   const lineConfigs = [
     { key: '1', label: '1호기' },
@@ -868,7 +928,6 @@ function renderWeeklyOverviewTable() {
       for (let d = 0; d < 7; d++) {
         const item = lineDays[d]?.items?.[r];
 
-        // 손님 계정 회사 키워드 매칭 검사
         let isMatchedForGuest = true;
         if (isGuest && guestCompany) {
           const itemName = (item?.name || '').toLowerCase();
