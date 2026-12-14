@@ -25,11 +25,11 @@
   .btn-logout { background: #334155; color: #e2e8f0; padding: 8px 14px; font-size: 0.85rem; }
   .container { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
-  
+
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }
   th, td { padding: 12px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
   th { background: #f8fafc; color: #475569; font-weight: 700; }
-  
+
   .status-active { color: #16a34a; background: #dcfce7; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: inline-block; }
   .status-blocked { color: #d97706; background: #fef3c7; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: inline-block; }
   .status-admin { color: #2563eb; background: #dbeafe; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; display: inline-block; }
@@ -39,10 +39,10 @@
   @media (max-width: 768px) {
     .container { padding: 0 10px; }
     .card { padding: 16px 12px; }
-    
+
     table, thead, tbody, tr, td { display: block; width: 100%; }
-    thead { display: none; } /* 테이블 머리글 숨김 */
-    
+    thead { display: none; }
+
     tr.emp-card-row {
       background: #f8fafc;
       border: 1.5px solid #cbd5e1;
@@ -51,7 +51,7 @@
       margin-bottom: 14px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.04);
     }
-    
+
     tr.emp-card-row td {
       border: none;
       padding: 5px 0;
@@ -59,15 +59,13 @@
       justify-content: space-between;
       align-items: center;
     }
-    
-    /* 각 항목 레이블 표시 */
+
     tr.emp-card-row td:nth-child(1)::before { content: "사번(ID)"; font-weight: 700; color: #64748b; font-size: 0.85rem; }
     tr.emp-card-row td:nth-child(2)::before { content: "사원명"; font-weight: 700; color: #64748b; font-size: 0.85rem; }
     tr.emp-card-row td:nth-child(3)::before { content: "소속 라인"; font-weight: 700; color: #64748b; font-size: 0.85rem; }
     tr.emp-card-row td:nth-child(4)::before { content: "비밀번호"; font-weight: 700; color: #64748b; font-size: 0.85rem; }
     tr.emp-card-row td:nth-child(5)::before { content: "상태 및 권한"; font-weight: 700; color: #64748b; font-size: 0.85rem; }
-    
-    /* 관리 버튼 영역은 하단에 전체 너비로 정렬 */
+
     tr.emp-card-row td:nth-child(6) {
       display: block;
       margin-top: 10px;
@@ -75,7 +73,7 @@
       border-top: 1px dashed #cbd5e1;
       text-align: right;
     }
-    
+
     tr.emp-card-row td:nth-child(6) .btn-sm {
       display: inline-block;
       padding: 8px 12px;
@@ -112,47 +110,52 @@
       <!-- 관리자 직접 등록 카드 -->
       <div class="card">
         <h3 style="margin:0 0 14px;">➕ 사원 직접 등록 (즉시 승인)</h3>
-          <form id="create-emp-form">
-            <div class="form-grid">
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#475569;">사번 (아이디)</label>
-                <input type="text" id="emp-id" placeholder="예: 1001" required style="margin-bottom:0;" />
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#475569;">사원명 / 직책</label>
-                <input type="text" id="emp-name" placeholder="예: 현대 담당자" required style="margin-bottom:0;" />
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#475569;">소속 라인</label>
-                <select id="emp-dept" style="margin-bottom:0;">
-                  <option value="임프린팅">임프린팅</option>
-                  <option value="1호기">1호기</option>
-                  <option value="2호기">2호기</option>
-                  <option value="공통/관리">공통/관리</option>
-                  <option value="손님" selected>손님</option>
-                </select>
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#475569;">회사 키워드 (손님 전용)</label>
-                <input type="text" id="emp-company" placeholder="예: 현대" style="margin-bottom:0;" />
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#475569;">비밀번호</label>
-                <input type="text" id="emp-password" placeholder="예: 1234" required style="margin-bottom:0;" />
-              </div>
-              <div>
-                <button type="submit" class="btn-primary" style="padding:11px;">등록하기</button>
-              </div>
+        <form id="create-emp-form">
+          <div class="form-grid">
+            <div>
+              <label style="font-size:0.8rem; font-weight:700; color:#475569;">사번 (아이디)</label>
+              <input type="text" id="emp-id" placeholder="예: 1001" required style="margin-bottom:0;" />
             </div>
-          </form>
-          <p id="create-msg" class="error-msg" style="margin-top:8px;"></p>
+            <div>
+              <label style="font-size:0.8rem; font-weight:700; color:#475569;">사원명 / 직책</label>
+              <input type="text" id="emp-name" placeholder="예: 현대 담당자" required style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label style="font-size:0.8rem; font-weight:700; color:#475569;">소속 라인</label>
+              <select id="emp-dept" style="margin-bottom:0;">
+                <option value="임프린팅">임프린팅</option>
+                <option value="1호기">1호기</option>
+                <option value="2호기">2호기</option>
+                <option value="공통/관리">공통/관리</option>
+                <option value="손님" selected>손님</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:0.8rem; font-weight:700; color:#475569;">회사 키워드 (손님 전용)</label>
+              <input type="text" id="emp-company" placeholder="예: 현대" style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label style="font-size:0.8rem; font-weight:700; color:#475569;">비밀번호</label>
+              <input type="text" id="emp-password" placeholder="예: 1234" required style="margin-bottom:0;" />
+            </div>
+            <div>
+              <button type="submit" class="btn-primary" style="padding:11px;">등록하기</button>
+            </div>
+          </div>
         </form>
+        <p id="create-msg" class="error-msg" style="margin-top:8px;"></p>
       </div>
 
       <!-- 등록된 사원 목록 카드 -->
       <div class="card">
-        <h3 style="margin:0 0 6px;">📋 사원 목록 (승인 / 권한 / 소속변경 / 비번변경 / 삭제)</h3>
-        <p style="margin:0 0 12px; font-size:0.85rem; color:#64748b;">사원이 직접 신청한 계정은 최상단에 표시됩니다. 각 관리 버튼을 통해 사원 정보를 제어할 수 있습니다.</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+          <h3 style="margin:0;">📋 사원 목록 (승인 / 권한 / 소속변경 / 비번변경 / 삭제)</h3>
+          <button type="button" id="btn-sort-emp-id" class="btn-sm"
+            style="background:#f1f5f9; color:#1e293b; border:1px solid #cbd5e1; font-weight:700; padding:7px 12px;">
+            사번순 ↑ (오름차순)
+          </button>
+        </div>
+        <p style="margin:0 0 12px; font-size:0.85rem; color:#64748b;">사번 기준으로 정렬되며, 상단 버튼으로 오름차순/내림차순을 전환할 수 있습니다.</p>
         <div style="overflow-x:auto;">
           <table>
             <thead>

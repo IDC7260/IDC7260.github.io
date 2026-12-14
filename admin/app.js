@@ -109,16 +109,33 @@ document.getElementById('create-emp-form').addEventListener('submit', async (e) 
 });
 
 // 사원 목록 실시간 관리 (승인/차단, 권한부여, 소속변경, 비밀번호변경, 완전삭제)
+// 사원 목록 실시간 관리 (승인/차단, 권한부여, 소속변경, 비밀번호변경, 완전삭제)
 function watchEmployees() {
   const tbody = document.getElementById('emp-table-body');
-  onValue(ref(db, 'employees'), (snapshot) => {
-    const data = snapshot.val();
+  const sortBtn = document.getElementById('btn-sort-emp-id');
+  let sortOrder = 'asc'; // 'asc' | 'desc'
+  let latestData = null;
+
+  const updateSortBtnLabel = () => {
+    if (!sortBtn) return;
+    sortBtn.textContent = sortOrder === 'asc'
+      ? '사번순 ↑ (오름차순)'
+      : '사번순 ↓ (내림차순)';
+  };
+
+  const renderRows = (data) => {
     if (!data) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">등록된 사원이 없습니다.</td></tr>';
       return;
     }
 
-    const sorted = Object.entries(data).sort((a, b) => Number(a[1].active) - Number(b[1].active));
+    const sorted = Object.entries(data).sort(([idA], [idB]) => {
+      const cmp = String(idA).localeCompare(String(idB), 'ko', {
+        numeric: true,
+        sensitivity: 'base'
+      });
+      return sortOrder === 'asc' ? cmp : -cmp;
+    });
 
     // 사원 목록 실시간 관리 함수 내부의 버튼 렌더링 및 이벤트 연결 부
     tbody.innerHTML = sorted.map(([empId, emp]) => {
@@ -178,7 +195,7 @@ function watchEmployees() {
         const id = btn.dataset.id;
         const name = btn.dataset.name;
         const currentCompany = btn.dataset.company;
-        
+
         const newCompany = prompt(`'${name} (${id})' 손님 계정의 새 회사 키워드를 입력하세요\n(예: 현대, 삼성 등):`, currentCompany);
         if (newCompany !== null) {
           const trimmed = newCompany.trim();
@@ -249,5 +266,20 @@ function watchEmployees() {
         }
       });
     });
+  };
+
+  if (sortBtn && !sortBtn.dataset.bound) {
+    sortBtn.dataset.bound = 'true';
+    updateSortBtnLabel();
+    sortBtn.addEventListener('click', () => {
+      sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+      updateSortBtnLabel();
+      renderRows(latestData);
+    });
+  }
+
+  onValue(ref(db, 'employees'), (snapshot) => {
+    latestData = snapshot.val();
+    renderRows(latestData);
   });
 }
