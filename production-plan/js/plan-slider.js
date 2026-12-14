@@ -527,42 +527,67 @@ export class InfinitePlanRenderer {
       this.handleWorkAction(dayIdx, itemIdx, action);
     });
 
+    // 가로 휠(트랙패드 좌우 스와이프)만 반응하도록 수정 (세로 휠 간섭 방지)
     this.addListener(this.viewport, 'wheel', (e) => {
-      const gear = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (Math.abs(gear) > 20) {
-        this.step(gear > 0 ? 1 : -1);
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && Math.abs(e.deltaX) > 25) {
+        this.step(e.deltaX > 0 ? 1 : -1);
       }
     }, { passive: true });
 
     let isMouseDown = false;
     let startX = 0;
+    let startY = 0;
 
     this.addListener(this.viewport, 'mousedown', (e) => {
       if (e.target.closest('.work-btn')) return;
       isMouseDown = true;
       startX = e.clientX;
+      startY = e.clientY;
     }, { passive: true });
 
     this.addListener(window, 'mouseup', (e) => {
       if (!isMouseDown) return;
       isMouseDown = false;
       const dx = startX - e.clientX;
-      if (Math.abs(dx) > 50) {
+      const dy = startY - e.clientY;
+      // 가로 이동이 세로 이동의 1.5배 이상이고 50px 초과일 때만 이동
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
         this.step(dx > 0 ? 1 : -1);
       }
     }, { passive: true });
 
+    // 모바일 터치 스와이프: 세로 스크롤 간섭 방지
     let touchStartX = 0;
+    let touchStartY = 0;
+    let isMultiTouch = false;
+
     this.addListener(this.viewport, 'touchstart', (e) => {
-      if (e.touches.length > 1 || e.target.closest('.work-btn')) return;
+      if (e.touches.length > 1 || e.target.closest('.work-btn')) {
+        isMultiTouch = true;
+        return;
+      }
+      isMultiTouch = false;
       touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
     }, { passive: true });
 
     this.addListener(this.viewport, 'touchend', (e) => {
-      if (e.touches.length > 0 || !touchStartX) return;
-      const dx = touchStartX - e.changedTouches[0].clientX;
+      if (isMultiTouch || e.touches.length > 0 || (!touchStartX && !touchStartY)) return;
+
+      const touchEndX = e.changedTouches[0].clientX;
+      const touchEndY = e.changedTouches[0].clientY;
+      const dx = touchStartX - touchEndX;
+      const dy = touchStartY - touchEndY;
+
       touchStartX = 0;
-      if (Math.abs(dx) > 40) {
+      touchStartY = 0;
+
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      // 1) 최소 60px 이상 가로로 밀었을 것 (기존 40px -> 60px로 둔감화)
+      // 2) 가로 이동 거리가 세로 이동 거리의 1.5배 이상일 것 (대각선 세로 스크롤 차단)
+      if (absDx > 60 && absDx > absDy * 1.5) {
         this.step(dx > 0 ? 1 : -1);
       }
     }, { passive: true });
