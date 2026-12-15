@@ -95,6 +95,7 @@ document.getElementById('create-emp-form').addEventListener('submit', async (e) 
       password,
       active: false,
       canEdit: false,
+      canControlWork: false,
       createdAt: new Date().toISOString().slice(0, 10)
     });
     await update(ref(db, `employees/${empId}`), { active: true });
@@ -108,8 +109,7 @@ document.getElementById('create-emp-form').addEventListener('submit', async (e) 
   }
 });
 
-// 사원 목록 실시간 관리 (승인/차단, 권한부여, 소속변경, 비밀번호변경, 완전삭제)
-// 사원 목록 실시간 관리 (승인/차단, 권한부여, 소속변경, 비밀번호변경, 완전삭제)
+// 사원 목록 실시간 관리 (승인/차단, 조작권한, 관리자권한, 소속변경, 비밀번호변경, 완전삭제)
 function watchEmployees() {
   const tbody = document.getElementById('emp-table-body');
   const sortBtn = document.getElementById('btn-sort-emp-id');
@@ -137,9 +137,9 @@ function watchEmployees() {
       return sortOrder === 'asc' ? cmp : -cmp;
     });
 
-    // 사원 목록 실시간 관리 함수 내부의 버튼 렌더링 및 이벤트 연결 부
     tbody.innerHTML = sorted.map(([empId, emp]) => {
       const canEdit = emp.canEdit === true;
+      const canControlWork = emp.canControlWork === true || canEdit;
       const isGuest = (emp.dept || '').trim() === '손님';
 
       return `
@@ -155,6 +155,7 @@ function watchEmployees() {
             <span class="${emp.active ? 'status-active' : 'status-blocked'}">
               ${emp.active ? '승인 완료' : '승인 대기'}
             </span>
+            ${canControlWork ? '<span class="status-active" style="margin-left:4px; background:#e0f2fe; color:#0369a1;">조작권한</span>' : ''}
             ${canEdit ? '<span class="status-admin" style="margin-left:4px;">관리자권한</span>' : ''}
           </td>
           <td>
@@ -162,6 +163,12 @@ function watchEmployees() {
               style="${!emp.active ? 'background:#2563eb; color:#fff;' : 'background:#e2e8f0; color:#1e293b;'}">
               ${emp.active ? '차단' : '✅ 승인하기'}
             </button>
+            ${!isGuest ? `
+              <button type="button" class="btn-sm btn-work-toggle" data-id="${empId}" data-canwork="${emp.canControlWork === true}"
+                style="${emp.canControlWork === true ? 'background:#0284c7; color:#fff;' : 'background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;'}">
+                ${emp.canControlWork === true ? '조작권한회수' : '조작권한부여'}
+              </button>
+            ` : ''}
             <button type="button" class="btn-sm btn-edit-toggle" data-id="${empId}" data-canedit="${canEdit}"
               style="${canEdit ? 'background:#d97706; color:#fff;' : 'background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;'}">
               ${canEdit ? '권한회수' : '관리자권한부여'}
@@ -189,7 +196,16 @@ function watchEmployees() {
       `;
     }).join('');
 
-    // 회사 키워드 변경 이벤트 핸들러 추가
+    // 작업 시작/중단 조작권한 토글 이벤트
+    tbody.querySelectorAll('.btn-work-toggle').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const canWork = btn.dataset.canwork === 'true';
+        await update(ref(db, `employees/${id}`), { canControlWork: !canWork });
+      });
+    });
+
+    // 회사 키워드 변경 이벤트 핸들러
     tbody.querySelectorAll('.btn-company-change').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.id;

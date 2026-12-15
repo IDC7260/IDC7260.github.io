@@ -82,7 +82,7 @@ export class InfinitePlanRenderer {
     return (currentEmpInfo?.company || '').trim().toLowerCase();
   }
 
-  // 현재 로그인한 사원이 현재 보고 있는 공정(라인)의 작업 제어 권한이 있는지 판별
+  // 현재 로그인한 사원이 현재 보고 있는 공정(라인) 소속인지 판별
   canControlCurrentLine() {
     const { isAuthorized, canEditPlan, currentEmpInfo } = this.getState();
     if (!isAuthorized) return false;
@@ -107,6 +107,16 @@ export class InfinitePlanRenderer {
       userDept.includes(targetLabel) ||
       (targetLabel && targetLabel.includes(userDept))
     );
+  }
+
+  // 현재 로그인한 사원이 실제 작업 시작/중단/완료 버튼 조작 권한을 가졌는지 판별
+  canOperateWork() {
+    const { isAuthorized, canEditPlan, currentEmpInfo } = this.getState();
+    if (!isAuthorized) return false;
+    if (this.isGuestUser()) return false;
+    if (!this.canControlCurrentLine()) return false;
+    if (canEditPlan) return true;
+    return currentEmpInfo?.canControlWork === true;
   }
 
   getDaysFromDB(lineKey) {
@@ -135,7 +145,7 @@ export class InfinitePlanRenderer {
 
   async handleWorkAction(dayIdx, itemIdx, action) {
     const { dbData, selectedWeekKey, currentEmpInfo } = this.getState();
-    if (!selectedWeekKey || !this.canControlCurrentLine()) return;
+    if (!selectedWeekKey || !this.canOperateWork()) return;
 
     const lineKey = String(this.currentLine);
     const weekObj = dbData?.weeks?.[selectedWeekKey];
@@ -329,7 +339,7 @@ export class InfinitePlanRenderer {
       const hasItems = items.length > 0;
       const isGuest = this.isGuestUser();
       const guestCompany = this.getGuestCompanyKeyword();
-      const canControl = !isGuest && this.canControlCurrentLine();
+      const canControl = this.canOperateWork();
       const rows = hasItems
         ? items
         : [{ seq: '-', name: '등록된 생산 계획 없음', qty: '-', process: '-', note: '' }];

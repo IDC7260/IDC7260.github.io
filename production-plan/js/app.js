@@ -389,6 +389,7 @@ async function watchEmployeeSession(empId) {
     const prevDept = currentEmpInfo?.dept || '';
     const prevCompany = currentEmpInfo?.company || '';
     const prevCanEdit = canEditPlan;
+    const prevCanControlWork = currentEmpInfo?.canControlWork === true;
 
     if (!emp) {
       logoutEmployee(false);
@@ -417,11 +418,13 @@ async function watchEmployeeSession(empId) {
         initAdminPushToggle(empId, emp.name);
       }
 
+      const nextCanControlWork = emp.canControlWork === true;
       const permissionChanged =
         !wasAuthorized ||
         prevDept !== (emp.dept || '') ||
         prevCompany !== (emp.company || '') ||
-        prevCanEdit !== canEditPlan;
+        prevCanEdit !== canEditPlan ||
+        prevCanControlWork !== nextCanControlWork;
 
       if (planScreen.style.display === 'flex' && !isInitialSnapshot && permissionChanged) {
         planRenderer.loadLine(planRenderer.currentLine, planRenderer.currentDayIdx);
@@ -561,6 +564,7 @@ signupForm.addEventListener('submit', async (e) => {
       password,
       active: false,
       canEdit: false,
+      canControlWork: false,
       createdAt: new Date().toISOString().slice(0, 10)
     });
 
