@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'production-plan-cache-v1.0.0-beta23.1';
+const STATIC_CACHE = 'production-plan-cache-v1.0.0-beta24.2';
 
 const ASSETS = [
   './',

@@ -28,6 +28,31 @@ async function sendWorkCompletedPush({ lineLabel, dayLabel, itemName, itemQty, t
   }
 }
 
+// 완료작업 취소 관리자 푸시 알림
+async function sendWorkUncompletedPush({ lineLabel, dayLabel, itemName, itemQty, timeStr, url = APP_TARGET_URL }) {
+  if (!PUSH_WORKER_URL) return;
+
+  try {
+    await fetch(PUSH_WORKER_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        type: 'uncomplete',
+        lineLabel,
+        dayLabel,
+        itemName,
+        itemQty,
+        timeStr,
+        url
+      })
+    });
+  } catch (err) {
+    console.warn('관리자 완료취소 푸시 알림 발송 실패:', err);
+  }
+}
+
 // 불량중단 관리자 푸시 알림 (사유 포함)
 async function sendWorkPausedPush({ lineLabel, dayLabel, itemName, itemQty, timeStr, reason, url = APP_TARGET_URL }) {
   if (!PUSH_WORKER_URL) return;
@@ -156,6 +181,44 @@ export class InfinitePlanRenderer {
 
     const prevLogs = Array.isArray(targetItem.timeLogs) ? targetItem.timeLogs : [];
 
+    // [시작취소] 처리 (잘못 누른 '시작' 되돌리기)
+    if (action === 'unstart') {
+      if (!confirm(`[${targetItem.name}] 시작 처리를 취소하고 대기 상태로 되돌리시겠습니까?`)) {
+        return;
+      }
+
+      const nextLogs = [...prevLogs];
+      if (nextLogs.length > 0 && nextLogs[nextLogs.length - 1].type === 'start') {
+        nextLogs.pop();
+      }
+
+      const lastLog = nextLogs[nextLogs.length - 1];
+      const restoredStatus = !lastLog
+        ? 'idle'
+        : lastLog.type === 'pause'
+        ? 'paused'
+        : lastLog.type === 'complete'
+        ? 'completed'
+        : 'running';
+
+      try {
+        await authReady;
+        const itemRef = ref(
+          db,
+          `/production-plan/weeks/${selectedWeekKey}/lines/${lineKey}/${dayIdx}/items/${itemIdx}`
+        );
+        await set(itemRef, {
+          ...targetItem,
+          workStatus: restoredStatus,
+          timeLogs: nextLogs
+        });
+      } catch (err) {
+        console.error('시작 취소 실패:', err);
+        alert('시작 취소 처리 중 오류가 발생했습니다.');
+      }
+      return;
+    }
+
     // [완료취소] 처리
     if (action === 'uncomplete') {
       if (!confirm(`[${targetItem.name}] 완료 처리를 취소하고 이전 상태로 되돌리시겠습니까?`)) {
@@ -184,6 +247,16 @@ export class InfinitePlanRenderer {
           ...targetItem,
           workStatus: restoredStatus,
           timeLogs: nextLogs
+        });
+
+        const lineLabel = LINE_META[lineKey]?.label || lineKey;
+        sendWorkUncompletedPush({
+          lineLabel,
+          dayLabel: targetDay.dayLabel || '',
+          itemName: targetItem.name || '',
+          itemQty: targetItem.qty || '',
+          timeStr: this.formatNowHHMM(),
+          url: APP_TARGET_URL
         });
       } catch (err) {
         console.error('완료 취소 실패:', err);
@@ -361,7 +434,12 @@ export class InfinitePlanRenderer {
         const status = (isGuest && !isMatchedForGuest) ? 'idle' : (r.workStatus || 'idle');
         const logs = (isGuest && !isMatchedForGuest) ? [] : (Array.isArray(r.timeLogs) ? r.timeLogs : []);
 
-        const isStartDisabled = status !== 'idle';
+        const hasPauseLog = logs.some(log => log.type === 'pause');
+        const canUnstart = status === 'running' && !hasPauseLog;
+        const startAction = canUnstart ? 'unstart' : 'start';
+        const startLabel = canUnstart ? '시작취소' : '시작';
+        const isStartDisabled = !canUnstart && status !== 'idle';
+
         const isPauseOrResumeDisabled = status === 'idle' || status === 'completed';
 
         const midAction = status === 'paused' ? 'resume' : 'pause';
@@ -394,11 +472,11 @@ export class InfinitePlanRenderer {
         const workBtnsHtml = canControl ? `
           <div class="item-work-btns">
             <button type="button"
-              class="work-btn start"
+              class="work-btn ${startAction}"
               data-day-idx="${dayIdx}"
               data-item-idx="${itemIdx}"
-              data-action="start"
-              ${isStartDisabled ? 'disabled' : ''}>시작</button>
+              data-action="${startAction}"
+              ${isStartDisabled ? 'disabled' : ''}>${startLabel}</button>
             <button type="button"
               class="work-btn ${midAction}"
               data-day-idx="${dayIdx}"

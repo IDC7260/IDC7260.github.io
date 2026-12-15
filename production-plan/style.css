@@ -703,6 +703,11 @@ table.plan-table td:nth-child(3) {
   color: #fff;
 }
 
+.work-btn.unstart {
+  background: #64748b;
+  color: #fff;
+}
+
 .work-btn.pause {
   background: #f59e0b;
   color: #fff;

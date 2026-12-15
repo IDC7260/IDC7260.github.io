@@ -127,6 +127,11 @@ async function startPlanDatabaseListener() {
     const val = snapshot.val() || {};
     const prevWeekKey = selectedWeekKey;
     const isFirstLoad = dbData === null;
+
+    const prevLineDays = planScreen.style.display === 'flex'
+      ? JSON.stringify(dbData?.weeks?.[selectedWeekKey]?.lines?.[String(planRenderer.currentLine)] || null)
+      : null;
+
     dbData = {
       ...val,
       weeks: (val.weeks && typeof val.weeks === 'object') ? val.weeks : {}
@@ -137,7 +142,14 @@ async function startPlanDatabaseListener() {
     }
     renderWeekOptions(dbData.weeks);
 
-    if (planScreen.style.display === 'flex' && (isFirstLoad || prevWeekKey !== selectedWeekKey)) {
+    const nextLineDays = planScreen.style.display === 'flex'
+      ? JSON.stringify(dbData?.weeks?.[selectedWeekKey]?.lines?.[String(planRenderer.currentLine)] || null)
+      : null;
+
+    const isEditingModalOpen = document.getElementById('plan-edit-modal')?.style.display === 'flex';
+    const lineWorkChanged = !isFirstLoad && prevWeekKey === selectedWeekKey && prevLineDays !== nextLineDays;
+
+    if (planScreen.style.display === 'flex' && !isEditingModalOpen && (isFirstLoad || prevWeekKey !== selectedWeekKey || lineWorkChanged)) {
       planRenderer.loadLine(planRenderer.currentLine, planRenderer.currentDayIdx);
     }
   }, (error) => {
